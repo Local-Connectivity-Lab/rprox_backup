@@ -4,6 +4,25 @@ set -o pipefail
 set -x
 
 
+exec > /var/log/backup_rprox.log 2>&1
+
+WEBHOOK_URL=$(cat backup_discord_webhook_url)
+
+send_message() {
+        local timestamp=$(date +'%Y-%m-%dT%H:%M:%S.%3N%:z')
+
+        local response=$(curl -s -w "\n%{http_code}" -H "Content-Type: application/json" -X POST -d "{\"content\": \"[$timestamp] $1\"}" $WEBHOOK_URL)
+        local body=$(echo "$response" | sed '$d')
+        local status=$(echo "$response" | tail -n1)
+
+        if [ "$status" -ne 204 ]; then
+                curl -s -H "Content-Type: application/json" -X POST -d "{\"content\": \"Error trying to send message\"}" $WEBHOOK_URL
+                exit 1
+        fi
+}
+
+send_message "Starting rprox backup..."
+
 date=$(date +"%Y-%m-%d")
 
 cd tst
@@ -29,4 +48,5 @@ curl -f -X PUT -T ${date}.tar.gz "${url}" \
 
 rm ${date}.tar.gz
 
-echo "Backup successful"
+send_message "rprox backup succeeded"
+
